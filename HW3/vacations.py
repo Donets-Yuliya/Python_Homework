@@ -30,12 +30,21 @@ def get_vacation_duration(vacation):
     return (vacation["end date"] - vacation["start date"]).days + 1
 
 
+def get_list_by_vacation(data, vacation_status):  # Вспомогательная функция
+    """Список сотрудников по введенному статусу отпуска\n
+    data - список сотрудников\n
+    vacation_status - статус отпуска
+    """
+
+    return [el for el in data if el["vacation_status"] == vacation_status]
+
+
 def total_taken_days(data):
     """Общее количество дней отпуска, которые были взяты\n
     data - список сотрудников
     """
 
-    lst = [el for el in data if el["vacation_status"] == "taken"]
+    lst = get_list_by_vacation(data, "taken")
     return sum(get_vacation_duration(el) for el in lst)
 
 
@@ -55,7 +64,7 @@ def median_vacation_duration(data):
     return st.median(get_vacation_duration(el) for el in data)
 
 
-def group_by_days(data, group_field):  # Вспомогательная функция
+def group_by_field(data, group_field):  # Вспомогательная функция
     """Группировка по заданному полю с подсчетом дней отпуска\n
     data - список сотрудников\n
     group_field - поле для группировки\n
@@ -68,9 +77,7 @@ def group_by_days(data, group_field):  # Вспомогательная функ
     new_lst = []
 
     for key, group in it.groupby(lst, lambda x: x[group_field]):
-        all_days = 0
-        for days in group:
-            all_days += days["days"]
+        all_days = sum(days["days"] for days in group)
         new_lst.append({group_field: key, "all_days": all_days})
 
     return new_lst
@@ -83,8 +90,8 @@ def top_employee_by_taken_days(data):
     '{name} -> {количество дней отпуска} days'
     """
 
-    new_lst = [el for el in data if el["vacation_status"] == "taken"]
-    new_lst = group_by_days(new_lst, "name")
+    new_lst = get_list_by_vacation(data, "taken")
+    new_lst = group_by_field(new_lst, "name")
 
     max_cnt_days = max(el["all_days"] for el in new_lst)
 
@@ -99,8 +106,8 @@ def department_with_most_taken_days(data):
     '{department} -> {количество дней отпуска} days'
     """
 
-    new_lst = [el for el in data if el["vacation_status"] == "taken"]
-    new_lst = group_by_days(new_lst, "department")
+    new_lst = get_list_by_vacation(data, "taken")
+    new_lst = group_by_field(new_lst, "department")
 
     max_cnt_days = max(el["all_days"] for el in new_lst)
 
@@ -113,7 +120,7 @@ def total_planned_days(data):
     data - список сотрудников
     """
 
-    lst = [el for el in data if el["vacation_status"] == "planned"]
+    lst = get_list_by_vacation(data, "planned")
     return sum(get_vacation_duration(el) for el in lst)
 
 
@@ -123,9 +130,8 @@ def nearest_planned_vacation(data):
     Возвращает список данных с Employee, Start date, End date, Duration
     """
 
-    lst = [el for el in data
-           if el["start date"] > date.today()
-           and el["vacation_status"] == "planned"]
+    lst = [el for el in get_list_by_vacation(data, "planned")
+           if el["start date"] > date.today()]
     min_start = min(el["start date"] for el in lst)
     lst = [{"Employee": el["name"],
             "Start date": date.strftime(el["start date"], "%Y-%m-%d"),
@@ -143,7 +149,7 @@ def longest_vacation(data):
     Возвращает список данных с Employee, Duration, Start date
     """
 
-    lst = [el for el in data if el["vacation_status"] == "taken"]
+    lst = get_list_by_vacation(data, "taken")
     max_days = max(get_vacation_duration(el) for el in lst)
     lst = [{"Employee": el["name"],
             "Duration": str(get_vacation_duration(el)) + " days",
@@ -243,7 +249,7 @@ def export_employee_yearly_statistics(data, output_file):
     output_file - путь и имя файла, в который формировать отчет
     """
 
-    lst = [el for el in data if el["vacation_status"] == "taken"]
+    lst = get_list_by_vacation(data, "taken")
     new_lst = csv_rows(lst, "employee", "name")
 
     with open(output_file, 'w+', newline='') as f:
@@ -258,7 +264,7 @@ def export_department_yearly_statistics(data, output_file):
     output_file - путь и имя файла, в который формировать отчет
     """
 
-    lst = [el for el in data if el["vacation_status"] == "taken"]
+    lst = get_list_by_vacation(data, "taken")
     new_lst = csv_rows(lst, "department")
 
     with open(output_file, 'w+', newline='') as f:
@@ -273,8 +279,8 @@ def export_top_employees_report(data, output_file):
     output_file - путь и имя файла, в который формировать отчет
     """
 
-    new_lst = [el for el in data if el["vacation_status"] == "taken"]
-    new_lst = group_by_days(new_lst, "name")
+    new_lst = get_list_by_vacation(data, "taken")
+    new_lst = group_by_field(new_lst, "name")
     final_lst = []
     all_days = 0
     i = 0
